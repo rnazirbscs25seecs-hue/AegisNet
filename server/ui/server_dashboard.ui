@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>ServerDashboard</class>
+ <widget class="QMainWindow" name="ServerDashboard">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1240</width>
+    <height>840</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>AegisNet Server Operations Dashboard</string>
+  </property>
+  <widget class="QWidget" name="centralWidget">
+   <layout class="QVBoxLayout" name="mainLayout">
+    <item>
+     <widget class="QGroupBox" name="controlGroup">
+      <property name="title">
+       <string>Server Listeners (TCP Control/Files + UDP Real-Time Media)</string>
+      </property>
+      <layout class="QHBoxLayout" name="controlLayout">
+       <item>
+        <widget class="QLabel" name="hostLabel">
+         <property name="text"><string>Bind Host:</string></property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLineEdit" name="hostEdit">
+         <property name="text"><string>127.0.0.1</string></property>
+         <property name="maximumWidth"><number>140</number></property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="tcpLabel">
+         <property name="text"><string>TCP Port:</string></property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QSpinBox" name="tcpPortSpin">
+         <property name="minimum"><number>1024</number></property>
+         <property name="maximum"><number>65535</number></property>
+         <property name="value"><number>8888</number></property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="udpLabel">
+         <property name="text"><string>UDP Port:</string></property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QSpinBox" name="udpPortSpin">
+         <property name="minimum"><number>1024</number></property>
+         <property name="maximum"><number>65535</number></property>
+         <property name="value"><number>8889</number></property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="startButton">
+         <property name="text"><string>Start Server</string></property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="stopButton">
+         <property name="enabled"><bool>false</bool></property>
+         <property name="text"><string>Stop Server</string></property>
+        </widget>
+       </item>
+       <item>
+        <spacer name="ctrlSpacer">
+         <property name="orientation"><enum>Qt::Horizontal</enum></property>
+         <property name="sizeHint" stdset="0">
+          <size><width>40</width><height>20</height></size>
+         </property>
+        </spacer>
+       </item>
+       <item>
+        <widget class="QLabel" name="statusBadge">
+         <property name="text"><string>Status: Stopped</string></property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </item>
+    <item>
+     <widget class="QSplitter" name="verticalSplitter">
+      <property name="orientation"><enum>Qt::Vertical</enum></property>
+      <widget class="QSplitter" name="topSplitter">
+       <property name="orientation"><enum>Qt::Horizontal</enum></property>
+       <widget class="QGroupBox" name="clientsGroup">
+        <property name="title"><string>Connected Clients &amp; Session Registry</string></property>
+        <layout class="QVBoxLayout" name="clientsLayout">
+         <item>
+          <widget class="QTableWidget" name="clientsTable">
+           <property name="alternatingRowColors"><bool>true</bool></property>
+           <property name="selectionBehavior"><enum>QAbstractItemView::SelectRows</enum></property>
+           <property name="selectionMode"><enum>QAbstractItemView::SingleSelection</enum></property>
+           <property name="editTriggers"><enum>QAbstractItemView::NoEditTriggers</enum></property>
+          </widget>
+         </item>
+         <item>
+          <layout class="QHBoxLayout" name="clientsActionLayout">
+           <item>
+            <widget class="QPushButton" name="kickButton">
+             <property name="text"><string>Kick / Disconnect Selected Client</string></property>
+            </widget>
+           </item>
+           <item>
+            <spacer name="kickSpacer">
+             <property name="orientation"><enum>Qt::Horizontal</enum></property>
+             <property name="sizeHint" stdset="0">
+              <size><width>40</width><height>20</height></size>
+             </property>
+            </spacer>
+           </item>
+          </layout>
+         </item>
+        </layout>
+       </widget>
+       <widget class="QGroupBox" name="throughputGroup">
+        <property name="title"><string>Live Throughput (TCP vs UDP bytes/sec)</string></property>
+        <layout class="QVBoxLayout" name="chartLayout"/>
+       </widget>
+      </widget>
+      <widget class="QSplitter" name="bottomSplitter">
+       <property name="orientation"><enum>Qt::Horizontal</enum></property>
+       <widget class="QGroupBox" name="transfersGroup">
+        <property name="title"><string>Active &amp; Resumed File Transfers</string></property>
+        <layout class="QVBoxLayout" name="transfersLayout">
+         <item>
+          <widget class="QTableWidget" name="transfersTable">
+           <property name="alternatingRowColors"><bool>true</bool></property>
+           <property name="editTriggers"><enum>QAbstractItemView::NoEditTriggers</enum></property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+       <widget class="QGroupBox" name="logsGroup">
+        <property name="title"><string>Live Protocol Frame Log (Color-Coded by TypeFlag)</string></property>
+        <layout class="QVBoxLayout" name="logsLayout">
+         <item>
+          <layout class="QHBoxLayout" name="logFilterLayout">
+           <item>
+            <widget class="QLabel" name="filterLabel">
+             <property name="text"><string>Filter Client:</string></property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QComboBox" name="logClientFilter">
+             <property name="minimumWidth"><number>150</number></property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QPushButton" name="clearLogButton">
+             <property name="text"><string>Clear</string></property>
+            </widget>
+           </item>
+           <item>
+            <spacer name="logSpacer">
+             <property name="orientation"><enum>Qt::Horizontal</enum></property>
+             <property name="sizeHint" stdset="0">
+              <size><width>40</width><height>20</height></size>
+             </property>
+            </spacer>
+           </item>
+          </layout>
+         </item>
+         <item>
+          <widget class="QTextEdit" name="logConsole">
+           <property name="readOnly"><bool>true</bool></property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </widget>
+     </widget>
+    </item>
+   </layout>
+  </widget>
+  <widget class="QStatusBar" name="statusBar"/>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>
