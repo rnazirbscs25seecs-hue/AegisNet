@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>ClientWindow</class>
+ <widget class="QMainWindow" name="ClientWindow">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1260</width>
+    <height>860</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>DuoLane Client Node</string>
+  </property>
+  <widget class="QWidget" name="centralWidget">
+   <layout class="QVBoxLayout" name="mainLayout">
+    <item>
+     <widget class="QFrame" name="headerCard">
+      <layout class="QHBoxLayout" name="headerLayout">
+       <item>
+        <layout class="QVBoxLayout" name="headerTextLayout">
+         <property name="spacing"><number>0</number></property>
+         <item><widget class="QLabel" name="headerTitle"><property name="text"><string>DUOLANE</string></property></widget></item>
+         <item><widget class="QLabel" name="headerSubtitle"><property name="text"><string>Resilient Hybrid L4 Transport And Encrypted Streaming Protocol</string></property></widget></item>
+        </layout>
+       </item>
+       <item>
+        <spacer name="headerSpacer">
+         <property name="orientation"><enum>Qt::Horizontal</enum></property>
+         <property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property>
+        </spacer>
+       </item>
+       <item><widget class="QLabel" name="laneTcpBadge"><property name="text"><string>TCP 8888 · chat &amp; files</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+       <item><widget class="QLabel" name="laneUdpBadge"><property name="text"><string>UDP 8889 · live video</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+      </layout>
+     </widget>
+    </item>
+    <item>
+     <widget class="QGroupBox" name="connectGroup">
+      <property name="title">
+       <string>Connection &amp;&amp; Secure Handshake</string>
+      </property>
+      <layout class="QVBoxLayout" name="connectVLayout">
+       <item>
+        <layout class="QHBoxLayout" name="connectBarLayout">
+         <item><widget class="QLabel" name="hostLbl"><property name="text"><string>Server:</string></property></widget></item>
+         <item><widget class="QLineEdit" name="hostEdit"><property name="text"><string>127.0.0.1</string></property><property name="maximumWidth"><number>130</number></property></widget></item>
+         <item><widget class="QLabel" name="tcpLbl"><property name="text"><string>TCP:</string></property></widget></item>
+         <item><widget class="QSpinBox" name="tcpPortSpin"><property name="minimum"><number>1024</number></property><property name="maximum"><number>65535</number></property><property name="value"><number>8888</number></property></widget></item>
+         <item><widget class="QLabel" name="udpLbl"><property name="text"><string>UDP:</string></property></widget></item>
+         <item><widget class="QSpinBox" name="udpPortSpin"><property name="minimum"><number>1024</number></property><property name="maximum"><number>65535</number></property><property name="value"><number>8889</number></property></widget></item>
+         <item><widget class="QLabel" name="nickLbl"><property name="text"><string>Nickname:</string></property></widget></item>
+         <item><widget class="QLineEdit" name="nickEdit"><property name="text"><string>alice</string></property><property name="maximumWidth"><number>120</number></property></widget></item>
+         <item><widget class="QPushButton" name="connectButton"><property name="text"><string>Connect</string></property></widget></item>
+         <item><widget class="QPushButton" name="disconnectButton"><property name="enabled"><bool>false</bool></property><property name="text"><string>Disconnect</string></property></widget></item>
+         <item>
+          <spacer name="connSpacer">
+           <property name="orientation"><enum>Qt::Horizontal</enum></property>
+           <property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property>
+          </spacer>
+         </item>
+         <item><widget class="QPushButton" name="toggleInspectorButton"><property name="text"><string>Show Packet Inspector</string></property></widget></item>
+        </layout>
+       </item>
+       <item>
+        <layout class="QHBoxLayout" name="stepperLayout">
+         <item><widget class="QLabel" name="stepDisconnected"><property name="text"><string>1. Disconnected</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+         <item><widget class="QLabel" name="arrow1"><property name="text"><string>→</string></property><property name="alignment"><set>Qt::AlignCenter</set></property><property name="maximumWidth"><number>24</number></property></widget></item>
+         <item><widget class="QLabel" name="stepHandshaking"><property name="text"><string>2. Handshaking (X25519)</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+         <item><widget class="QLabel" name="arrow2"><property name="text"><string>→</string></property><property name="alignment"><set>Qt::AlignCenter</set></property><property name="maximumWidth"><number>24</number></property></widget></item>
+         <item><widget class="QLabel" name="stepSecure"><property name="text"><string>3. Secure 🔒 (AES-256-GCM)</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+         <item><widget class="QLabel" name="arrow3"><property name="text"><string>→</string></property><property name="alignment"><set>Qt::AlignCenter</set></property><property name="maximumWidth"><number>24</number></property></widget></item>
+         <item><widget class="QLabel" name="stepRegistered"><property name="text"><string>4. Registered</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+        </layout>
+       </item>
+      </layout>
+     </widget>
+    </item>
+    <item>
+     <layout class="QHBoxLayout" name="telemetryLayout">
+      <item>
+       <widget class="QFrame" name="rttCard">
+        <layout class="QVBoxLayout" name="rttCardLayout">
+         <property name="spacing"><number>0</number></property>
+         <item><widget class="QLabel" name="rttCaption"><property name="text"><string>ROUND-TRIP TIME</string></property></widget></item>
+         <item><widget class="QLabel" name="rttValue"><property name="text"><string>- ms</string></property></widget></item>
+        </layout>
+       </widget>
+      </item>
+      <item>
+       <widget class="QFrame" name="speedCard">
+        <layout class="QVBoxLayout" name="speedCardLayout">
+         <property name="spacing"><number>0</number></property>
+         <item><widget class="QLabel" name="speedCaption"><property name="text"><string>THROUGHPUT</string></property></widget></item>
+         <item><widget class="QLabel" name="speedValue"><property name="text"><string>0.0 KB/s</string></property></widget></item>
+        </layout>
+       </widget>
+      </item>
+      <item>
+       <widget class="QFrame" name="lossCard">
+        <layout class="QVBoxLayout" name="lossCardLayout">
+         <property name="spacing"><number>0</number></property>
+         <item><widget class="QLabel" name="lossCaption"><property name="text"><string>UDP PACKET LOSS</string></property></widget></item>
+         <item><widget class="QLabel" name="lossValue"><property name="text"><string>0.0 %</string></property></widget></item>
+        </layout>
+       </widget>
+      </item>
+      <item>
+       <widget class="QFrame" name="framesCard">
+        <layout class="QVBoxLayout" name="framesCardLayout">
+         <property name="spacing"><number>0</number></property>
+         <item><widget class="QLabel" name="framesCaption"><property name="text"><string>VIDEO FRAMES DROPPED</string></property></widget></item>
+         <item><widget class="QLabel" name="framesValue"><property name="text"><string>0</string></property></widget></item>
+        </layout>
+       </widget>
+      </item>
+     </layout>
+    </item>
+    <item>
+     <widget class="QSplitter" name="mainSplitter">
+      <property name="orientation"><enum>Qt::Horizontal</enum></property>
+      <widget class="QSplitter" name="leftSplitter">
+       <property name="orientation"><enum>Qt::Vertical</enum></property>
+       <widget class="QGroupBox" name="chatGroup">
+        <property name="title"><string>Encrypted Chat (TCP Port 8888)</string></property>
+        <layout class="QVBoxLayout" name="chatLayout">
+         <item><widget class="QTextEdit" name="chatHistory"><property name="readOnly"><bool>true</bool></property></widget></item>
+         <item>
+          <layout class="QHBoxLayout" name="chatInputLayout">
+           <item><widget class="QComboBox" name="chatTargetCombo"><property name="minimumWidth"><number>130</number></property></widget></item>
+           <item><widget class="QLineEdit" name="chatInput"><property name="placeholderText"><string>Type an encrypted message...</string></property></widget></item>
+           <item><widget class="QPushButton" name="sendChatButton"><property name="text"><string>Send</string></property></widget></item>
+          </layout>
+         </item>
+        </layout>
+       </widget>
+       <widget class="QGroupBox" name="fileGroup">
+        <property name="title"><string>Resumable File Transfer (64 KB Chunks + SHA-256)</string></property>
+        <layout class="QVBoxLayout" name="fileLayout">
+         <item>
+          <layout class="QHBoxLayout" name="filePickerLayout">
+           <item><widget class="QLabel" name="targetFileLbl"><property name="text"><string>Target:</string></property></widget></item>
+           <item><widget class="QComboBox" name="fileTargetCombo"><property name="minimumWidth"><number>120</number></property></widget></item>
+           <item><widget class="QPushButton" name="chooseFileButton"><property name="text"><string>Choose File...</string></property></widget></item>
+           <item><widget class="QPushButton" name="pauseTransferButton"><property name="text"><string>Pause</string></property></widget></item>
+           <item><widget class="QPushButton" name="resumeTransferButton"><property name="text"><string>Resume</string></property></widget></item>
+           <item><widget class="QPushButton" name="cancelTransferButton"><property name="text"><string>Cancel</string></property></widget></item>
+           <item><widget class="QCheckBox" name="slowSendCheck"><property name="text"><string>Slow send (demo)</string></property><property name="checked"><bool>true</bool></property><property name="toolTip"><string>Adds a short pause after each 64 KB chunk so you have time to click Kill TCP or pull the cable.</string></property></widget></item>
+           <item><widget class="QPushButton" name="killDropButton"><property name="text"><string>Kill TCP (Demo Resume)</string></property></widget></item>
+          </layout>
+         </item>
+         <item>
+          <widget class="QLabel" name="dropZoneLabel">
+           <property name="text"><string>Drag &amp; Drop a file here to send over encrypted TCP</string></property>
+           <property name="alignment"><set>Qt::AlignCenter</set></property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QTableWidget" name="transfersTable">
+           <property name="alternatingRowColors"><bool>true</bool></property>
+           <property name="selectionBehavior"><enum>QAbstractItemView::SelectRows</enum></property>
+           <property name="selectionMode"><enum>QAbstractItemView::SingleSelection</enum></property>
+           <property name="editTriggers"><enum>QAbstractItemView::NoEditTriggers</enum></property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </widget>
+      <widget class="QGroupBox" name="videoGroup">
+       <property name="title"><string>Real-Time Video Stream (UDP Port 8889 · 640×480 JPEG)</string></property>
+       <layout class="QVBoxLayout" name="videoLayout">
+        <item>
+         <layout class="QHBoxLayout" name="videoControlsLayout">
+          <item><widget class="QPushButton" name="startVideoButton"><property name="text"><string>Start Video</string></property></widget></item>
+          <item><widget class="QPushButton" name="stopVideoButton"><property name="enabled"><bool>false</bool></property><property name="text"><string>Stop Video</string></property></widget></item>
+          <item><widget class="QCheckBox" name="syntheticCamCheck"><property name="text"><string>Synthetic Test Feed</string></property></widget></item>
+          <item>
+           <spacer name="vidSpacer">
+            <property name="orientation"><enum>Qt::Horizontal</enum></property>
+            <property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property>
+           </spacer>
+          </item>
+         </layout>
+        </item>
+        <item>
+         <widget class="QLabel" name="localFpsLabel">
+          <property name="text"><string>Local Feed: Stopped (0.0 FPS)</string></property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="localVideoLabel">
+          <property name="minimumSize"><size><width>320</width><height>150</height></size></property>
+          <property name="text"><string>Local Preview</string></property>
+          <property name="alignment"><set>Qt::AlignCenter</set></property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="remoteFpsLabel">
+          <property name="text"><string>Remote Feed: Waiting (0.0 FPS | Dropped: 0)</string></property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="remoteVideoLabel">
+          <property name="minimumSize"><size><width>320</width><height>150</height></size></property>
+          <property name="text"><string>Remote Peer Video</string></property>
+          <property name="alignment"><set>Qt::AlignCenter</set></property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+     </widget>
+    </item>
+    <item>
+     <widget class="QGroupBox" name="inspectorGroup">
+      <property name="title"><string>Live Wire Packet Inspector (Decoded 16-Byte Headers)</string></property>
+      <layout class="QVBoxLayout" name="inspectorLayout">
+       <item>
+        <widget class="QTableWidget" name="inspectorTable">
+         <property name="alternatingRowColors"><bool>true</bool></property>
+         <property name="editTriggers"><enum>QAbstractItemView::NoEditTriggers</enum></property>
+         <property name="maximumHeight"><number>175</number></property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </item>
+   </layout>
+  </widget>
+  <widget class="QStatusBar" name="statusBar"/>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>
