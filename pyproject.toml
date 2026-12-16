@@ -3,9 +3,9 @@ requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "aegisnet"
+name = "duolane"
 version = "0.1.0"
-description = "AegisNet: Resilient Hybrid TCP/UDP Transport & Encrypted Streaming Protocol"
+description = "DuoLane: Resilient Hybrid L4 Transport And Encrypted Streaming Protocol"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

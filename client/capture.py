@@ -22,7 +22,7 @@ class VideoCaptureWorker:
         target_fps: float = 18.0,
         jpeg_quality: int = 65,
         allow_synthetic_fallback: bool = True,
-        label: str = "AegisNet Cam",
+        label: str = "DuoLane Cam",
     ) -> None:
         self.camera_index = camera_index
         self.width = width
@@ -47,7 +47,7 @@ class VideoCaptureWorker:
             target=self._run_loop,
             args=(force_synthetic,),
             daemon=True,
-            name="AegisVideoCapture",
+            name="DuoLaneVideoCapture",
         )
         self._thread.start()
 
@@ -120,18 +120,18 @@ class VideoCaptureWorker:
     def _generate_synthetic_frame(self, idx: int) -> np.ndarray:
         """Generate a 640x480 test video frame when no webcam hardware is present."""
         img = np.zeros((self.height, self.width, 3), dtype=np.uint8)
-        img[:, :] = (24, 30, 48)
+        img[:, :] = (236, 243, 247)  # cream (BGR)
         cx = int(self.width / 2 + 180 * math.sin(idx * 0.12))
         cy = int(self.height / 2 + 110 * math.cos(idx * 0.09))
-        cv2.circle(img, (cx, cy), 42, (235, 160, 50), -1)
-        cv2.rectangle(img, (20, 20), (self.width - 20, self.height - 20), (80, 140, 220), 2)
+        cv2.circle(img, (cx, cy), 42, (158, 127, 91), -1)  # slate blue
+        cv2.rectangle(img, (20, 20), (self.width - 20, self.height - 20), (156, 183, 201), 3)  # tan border
         cv2.putText(
             img,
             f"{self.label} | 640x480 | Frame #{idx}",
             (36, 60),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.75,
-            (240, 248, 255),
+            (86, 64, 45),  # navy
             2,
         )
         cv2.putText(
@@ -140,7 +140,7 @@ class VideoCaptureWorker:
             (36, 100),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.7,
-            (130, 230, 170),
+            (121, 100, 69),  # slate deep
             2,
         )
         return img

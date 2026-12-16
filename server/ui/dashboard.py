@@ -12,24 +12,28 @@ from pathlib import Path
 
 from PyQt6 import QtCore, QtGui, QtWidgets, uic
 
+from common import theme
 from common.protocol import DEFAULT_TCP_PORT, DEFAULT_UDP_PORT
 from common.transfer import DEFAULT_RECEIVED_DIR
 from server.core import TransferRecord
-from server.net import AegisServer
+from server.net import DuoLaneServer
 
 UI_DIR = Path(__file__).resolve().parent
 
 # TypeFlag color palette for the live frame console
-TYPE_COLORS: dict[str, str] = {
-    "Handshake": "#60a5fa",       # blue
-    "Msg": "#38bdf8",             # cyan
-    "FileChunk": "#34d399",       # green
-    "MediaFrame": "#c084fc",      # purple
-    "Heartbeat/Ping": "#94a3b8",  # slate
-    "ACK/NACK": "#94a3b8",        # slate
-    "System": "#fbbf24",          # amber
-    "Error": "#f87171",           # red
-}
+TYPE_COLORS: dict[str, str] = theme.TYPE_COLORS
+
+
+def lan_ip() -> str:
+    """Best-effort LAN address other laptops can use to reach this server."""
+    import socket
+
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.connect(("10.255.255.255", 1))  # no packet is sent
+            return probe.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
 
 
 class ThroughputChartWidget(QtWidgets.QWidget):
@@ -51,9 +55,9 @@ class ThroughputChartWidget(QtWidgets.QWidget):
         painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
 
         rect = self.rect().adjusted(10, 10, -10, -10)
-        painter.fillRect(rect, QtGui.QColor("#020617"))
-        painter.setPen(QtGui.QPen(QtGui.QColor("#334155"), 1))
-        painter.drawRect(rect)
+        painter.setBrush(QtGui.QColor(theme.PAPER))
+        painter.setPen(QtGui.QPen(QtGui.QColor(theme.TAN), 1.5))
+        painter.drawRoundedRect(rect, 12, 12)
 
         plot = rect.adjusted(44, 24, -12, -22)
         if plot.width() <= 10 or plot.height() <= 10:
@@ -62,27 +66,27 @@ class ThroughputChartWidget(QtWidgets.QWidget):
         peak = max(1024.0, max(self.tcp_history), max(self.udp_history))
 
         # Grid lines
-        grid_pen = QtGui.QPen(QtGui.QColor("#1e293b"), 1, QtCore.Qt.PenStyle.DashLine)
+        grid_pen = QtGui.QPen(QtGui.QColor("#E3D9C7"), 1, QtCore.Qt.PenStyle.DashLine)
         painter.setPen(grid_pen)
         for i in range(1, 4):
             y = plot.top() + int(plot.height() * (i / 4.0))
             painter.drawLine(plot.left(), y, plot.right(), y)
 
         # Peak label & legend
-        painter.setPen(QtGui.QColor("#94a3b8"))
+        painter.setPen(QtGui.QColor(theme.MUTED))
         painter.setFont(QtGui.QFont("Consolas", 8))
         painter.drawText(rect.left() + 6, plot.top() + 10, self._fmt_bps(peak))
         painter.drawText(rect.left() + 6, plot.bottom(), "0 B/s")
 
         cur_tcp = self.tcp_history[-1]
         cur_udp = self.udp_history[-1]
-        painter.setPen(QtGui.QColor("#34d399"))
+        painter.setPen(QtGui.QColor(theme.TCP_COLOR))
         painter.drawText(plot.left(), rect.top() + 16, f"TCP: {self._fmt_bps(cur_tcp)}")
-        painter.setPen(QtGui.QColor("#c084fc"))
+        painter.setPen(QtGui.QColor(theme.UDP_COLOR))
         painter.drawText(plot.left() + 135, rect.top() + 16, f"UDP: {self._fmt_bps(cur_udp)}")
 
-        self._draw_series(painter, plot, self.tcp_history, peak, QtGui.QColor("#34d399"))
-        self._draw_series(painter, plot, self.udp_history, peak, QtGui.QColor("#c084fc"))
+        self._draw_series(painter, plot, self.tcp_history, peak, QtGui.QColor(theme.TCP_COLOR))
+        self._draw_series(painter, plot, self.udp_history, peak, QtGui.QColor(theme.UDP_COLOR))
 
     @staticmethod
     def _draw_series(
@@ -126,7 +130,7 @@ class _ServerBridge(QtCore.QObject):
 
 
 class _AsyncServerThread:
-    """Runs AegisServer inside a dedicated asyncio event-loop thread."""
+    """Runs DuoLaneServer inside a dedicated asyncio event-loop thread."""
 
     def __init__(
         self,
@@ -142,17 +146,17 @@ class _AsyncServerThread:
         self.bridge = bridge
         self.received_dir = received_dir
         self.loop: asyncio.AbstractEventLoop | None = None
-        self.server: AegisServer | None = None
+        self.server: DuoLaneServer | None = None
         self._thread: threading.Thread | None = None
 
     def start(self) -> None:
-        self._thread = threading.Thread(target=self._run, daemon=True, name="AegisServerLoop")
+        self._thread = threading.Thread(target=self._run, daemon=True, name="DuoLaneServerLoop")
         self._thread.start()
 
     def _run(self) -> None:
         self.loop = asyncio.new_event_loop()
         asyncio.set_event_loop(self.loop)
-        self.server = AegisServer(
+        self.server = DuoLaneServer(
             host=self.host,
             tcp_port=self.tcp_port,
             udp_port=self.udp_port,
@@ -172,7 +176,8 @@ class _AsyncServerThread:
             self.loop.run_until_complete(self.server.start())
             self.bridge.server_state_changed.emit(
                 True,
-                f"Listening TCP:{self.server.bound_tcp_port} UDP:{self.server.bound_udp_port}",
+                f"Listening TCP:{self.server.bound_tcp_port} UDP:{self.server.bound_udp_port}"
+                f" | clients connect to {lan_ip() if self.host in ('0.0.0.0', '') else self.host}",
             )
             self.loop.run_forever()
         except Exception as exc:
@@ -198,6 +203,8 @@ class _AsyncServerThread:
                     "state": s.state.value,
                     "connected_at": time.strftime("%H:%M:%S", time.localtime(s.connected_at)),
                     "hb_age": f"{max(0.0, now - s.last_seen):.1f}s",
+                    "rtt": "-" if s.rtt_ms is None else f"{s.rtt_ms:.1f} ms",
+                    "udp_loss": f"{s.udp_loss_pct:.1f}%" if s.udp_highest_seq else "-",
                     "bytes_sent": s.bytes_sent,
                     "bytes_recv": s.bytes_recv,
                 }
@@ -233,7 +240,7 @@ class _AsyncServerThread:
             self._thread.join(timeout=3.0)
 
 
-class ServerDashboardWindow(QtWidgets.QMainWindow):
+class ServerDashboardWindow(theme.GinghamBackdrop, QtWidgets.QMainWindow):
     """PyQt6 Server Operations Dashboard."""
 
     def __init__(self, autostart: bool = True) -> None:
@@ -241,8 +248,10 @@ class ServerDashboardWindow(QtWidgets.QMainWindow):
         uic.loadUi(str(UI_DIR / "server_dashboard.ui"), self)
         qss_path = UI_DIR / "styles.qss"
         if qss_path.exists():
-            self.setStyleSheet(qss_path.read_text(encoding="utf-8"))
+            self.setStyleSheet(theme.load_qss(qss_path))
 
+        theme.make_scrollable(self)
+        theme.fit_to_screen(self)
         self.bridge = _ServerBridge(self)
         self._runner: _AsyncServerThread | None = None
         self._log_entries: deque[tuple[str, str, int, str, bool, str]] = deque(maxlen=500)
@@ -253,11 +262,17 @@ class ServerDashboardWindow(QtWidgets.QMainWindow):
         self.chartLayout.addWidget(self.chart_widget)
 
         # Configure tables
-        self.clientsTable.setColumnCount(8)
+        self.clientsTable.setColumnCount(10)
         self.clientsTable.setHorizontalHeaderLabels(
-            ["Client ID", "TCP IP:Port", "UDP Addr", "State", "Connected", "HB Age", "Sent (B)", "Recv (B)"]
+            ["Client ID", "TCP IP:Port", "UDP Addr", "State", "Connected", "HB Age", "RTT", "UDP Loss (rx)", "Sent (B)", "Recv (B)"]
         )
         self.clientsTable.horizontalHeader().setStretchLastSection(True)
+        self.clientsTable.horizontalHeader().setSectionResizeMode(
+            QtWidgets.QHeaderView.ResizeMode.ResizeToContents
+        )
+        self.topSplitter.setSizes([760, 460])
+        self.clientsTable.verticalHeader().setVisible(False)
+        self.transfersTable.verticalHeader().setVisible(False)
 
         self.transfersTable.setColumnCount(7)
         self.transfersTable.setHorizontalHeaderLabels(
@@ -291,7 +306,7 @@ class ServerDashboardWindow(QtWidgets.QMainWindow):
     def _on_start_clicked(self) -> None:
         if self._runner is not None:
             return
-        host = self.hostEdit.text().strip() or "127.0.0.1"
+        host = self.hostEdit.text().strip() or "0.0.0.0"
         tcp_port = int(self.tcpPortSpin.value())
         udp_port = int(self.udpPortSpin.value())
         self._runner = _AsyncServerThread(host, tcp_port, udp_port, self.bridge)
@@ -344,6 +359,8 @@ class ServerDashboardWindow(QtWidgets.QMainWindow):
                 row["state"],
                 row["connected_at"],
                 row["hb_age"],
+                row["rtt"],
+                row["udp_loss"],
                 f"{row['bytes_sent']:,}",
                 f"{row['bytes_recv']:,}",
             ]
@@ -351,11 +368,11 @@ class ServerDashboardWindow(QtWidgets.QMainWindow):
                 item = QtWidgets.QTableWidgetItem(str(val))
                 if c_idx == 3:
                     color = {
-                        "Registered": "#34d399",
-                        "Secure": "#60a5fa",
-                        "Handshaking": "#fbbf24",
-                        "Idle": "#94a3b8",
-                    }.get(val, "#e2e8f0")
+                        "Registered": theme.GOOD,
+                        "Secure": theme.SLATE_DEEP,
+                        "Handshaking": theme.WARN,
+                        "Idle": theme.MUTED,
+                    }.get(val, theme.NAVY)
                     item.setForeground(QtGui.QColor(color))
                 self.clientsTable.setItem(r_idx, c_idx, item)
             if selected_id and cid == selected_id:
@@ -407,13 +424,13 @@ class ServerDashboardWindow(QtWidgets.QMainWindow):
 
     def _append_log_html(self, entry: tuple[str, str, int, str, bool, str]) -> None:
         client_id, type_label, seq_id, message, is_error, ts = entry
-        color = TYPE_COLORS["Error"] if is_error else TYPE_COLORS.get(type_label, "#e2e8f0")
+        color = TYPE_COLORS["Error"] if is_error else TYPE_COLORS.get(type_label, theme.NAVY)
         safe_msg = html.escape(message)
         safe_cid = html.escape(client_id)
         safe_type = html.escape(type_label)
         line = (
-            f'<span style="color:#64748b">[{ts}]</span> '
-            f'<span style="color:#cbd5e1"><b>{safe_cid}</b></span> '
+            f'<span style="color:{theme.MUTED}">[{ts}]</span> '
+            f'<span style="color:{theme.SLATE_DEEP}"><b>{safe_cid}</b></span> '
             f'<span style="color:{color}">[{safe_type} seq={seq_id}] {safe_msg}</span>'
         )
         self.logConsole.append(line)
@@ -435,7 +452,7 @@ class ServerDashboardWindow(QtWidgets.QMainWindow):
 
 
 def run_server_dashboard(
-    host: str = "127.0.0.1",
+    host: str = "0.0.0.0",
     tcp_port: int = DEFAULT_TCP_PORT,
     udp_port: int = DEFAULT_UDP_PORT,
 ) -> int:

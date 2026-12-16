@@ -1,4 +1,4 @@
-"""AegisNet client networking: X25519 handshake, TCP control/files, UDP media reassembly."""
+"""DuoLane client networking: X25519 handshake, TCP control/files, UDP media reassembly."""
 
 from __future__ import annotations
 
@@ -165,7 +165,7 @@ class OutgoingTransfer:
 class _ClientUDPProtocol(asyncio.DatagramProtocol):
     """Asyncio DatagramProtocol for sending/receiving encrypted UDP MediaFrames."""
 
-    def __init__(self, client: AegisClient) -> None:
+    def __init__(self, client: DuoLaneClient) -> None:
         self.client = client
         self.transport: asyncio.DatagramTransport | None = None
 
@@ -179,23 +179,16 @@ class _ClientUDPProtocol(asyncio.DatagramProtocol):
         logger.debug("Client UDP error: %s", exc)
 
 
-class AegisClient:
-    """Asyncio hybrid TCP/UDP AegisNet client."""
+class DuoLaneClient:
+    """Asyncio hybrid TCP/UDP DuoLane client."""
 
     def __init__(
         self,
         received_dir: Path = DEFAULT_RECEIVED_DIR,
         frame_timeout: float = 0.15,
-        chunk_delay: float = 0.0,
     ) -> None:
         self.received_dir = Path(received_dir)
         self.received_dir.mkdir(parents=True, exist_ok=True)
-        # Opt-in artificial pacing between outgoing file chunks. Defaults to 0.0
-        # (no behavior change / no performance impact in production use). Tests
-        # that need to observe a transfer mid-flight on a fast loopback socket
-        # can set this to a small positive value so there's a deterministic
-        # window in which to interrupt the connection.
-        self._chunk_delay: float = chunk_delay
         self.state: ClientState = ClientState.DISCONNECTED
         self.client_id: str = ""
         self.nickname: str = "client"
@@ -219,6 +212,15 @@ class AegisClient:
         self.incoming_transfers: dict[str, FileReceiver] = {}
         self.packet_history: deque[PacketRecord] = deque(maxlen=150)
 
+        # Live telemetry (read by the GUI)
+        self.rtt_ms: float | None = None
+        self.wire_bytes_total: int = 0
+        # Seconds to wait after each file chunk. 0 = full speed. A small value makes a
+        # transfer last long enough to demonstrate pause / kill / resume on loopback.
+        self.chunk_delay: float = 0.0
+        self.udp_rx_count: int = 0
+        self.udp_highest_seq: int = 0
+
         # Event callbacks (used by PyQt6 UI and integration tests)
         self.on_state_changed: Callable[[ClientState], None] | None = None
         self.on_chat_received: Callable[[str, str, str, float], None] | None = None
@@ -227,6 +229,14 @@ class AegisClient:
         self.on_video_frame: Callable[[str, bytes, int], None] | None = None
         self.on_packet_inspected: Callable[[PacketRecord], None] | None = None
         self.on_log: Callable[[str], None] | None = None
+
+    @property
+    def udp_loss_pct(self) -> float:
+        """Share of UDP datagrams addressed to us that never arrived (sequence gaps)."""
+        if self.udp_highest_seq <= 0:
+            return 0.0
+        lost = max(0, self.udp_highest_seq - self.udp_rx_count)
+        return 100.0 * lost / self.udp_highest_seq
 
     @property
     def local_udp_port(self) -> int:
@@ -259,6 +269,7 @@ class AegisClient:
             crc32=header.crc32,
         )
         self.packet_history.append(rec)
+        self.wire_bytes_total += 16 + header.payload_length
         if self.on_packet_inspected is not None:
             self.on_packet_inspected(rec)
 
@@ -279,6 +290,11 @@ class AegisClient:
         self.server_udp_port = udp_port
         self.nickname = nickname
         self._registered_event.clear()
+        # New session => sequence counters restart, so telemetry restarts too.
+        self.rtt_ms = None
+        self.udp_rx_count = 0
+        self.udp_highest_seq = 0
+        self.wire_bytes_total = 0
 
         self._set_state(ClientState.HANDSHAKING)
         self._log(f"Connecting to {host}:{tcp_port} (UDP {udp_port})...")
@@ -508,10 +524,7 @@ class AegisClient:
                 transfer.chunks_sent += 1
                 transfer.status = "Transferring"
                 self._emit_outgoing_transfer(transfer)
-                # Yield to event loop so heartbeats/video never stall. sleep(0) is a
-                # pure yield when _chunk_delay is 0.0 (the default), so this has no
-                # effect on real transfer throughput.
-                await asyncio.sleep(self._chunk_delay)
+                await asyncio.sleep(self.chunk_delay)  # 0 still yields so heartbeats/video never stall
 
             transfer.completed = True
             transfer.status = "Sent (Verifying)"
@@ -572,6 +585,8 @@ class AegisClient:
         except (InvalidTag, ReplayError, ProtocolError):
             return
 
+        self.udp_rx_count += 1
+        self.udp_highest_seq = max(self.udp_highest_seq, header.seq_id)
         result = self.reassembler.push_fragment(
             sender_id=sender_id,
             frame_id=frame_id,
@@ -621,7 +636,13 @@ class AegisClient:
 
     async def _dispatch_tcp(self, header: FrameHeader, plaintext: bytes) -> None:
         if header.msg_type == TypeFlag.HEARTBEAT:
-            ack = encode_json_payload({"kind": "heartbeat_ack", "ts": time.time()})
+            try:
+                ping = decode_json_payload(plaintext)
+            except ProtocolError:
+                ping = {}
+            ack = encode_json_payload(
+                {"kind": "heartbeat_ack", "ts": time.time(), "echo": ping.get("ts")}
+            )
             await self._send_encrypted_tcp(TypeFlag.ACK_NACK, ack)
             return
 
@@ -687,7 +708,9 @@ class AegisClient:
 
         if header.msg_type == TypeFlag.ACK_NACK:
             msg = decode_json_payload(plaintext)
-            if msg.get("kind") == "file_nack":
+            if msg.get("kind") == "rtt_report" and isinstance(msg.get("rtt_ms"), (int, float)):
+                self.rtt_ms = float(msg["rtt_ms"])  # server-measured heartbeat RTT
+            elif msg.get("kind") == "file_nack":
                 self._log(f"Received NACK for file={msg.get('file_id')} chunk={msg.get('chunk_index')}")
 
     def _emit_outgoing_transfer(self, tr: OutgoingTransfer) -> None:

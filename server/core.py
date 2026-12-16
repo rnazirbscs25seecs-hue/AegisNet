@@ -1,4 +1,4 @@
-"""AegisNet server core: session registry, rate limiting, and transfer state."""
+"""DuoLane server core: session registry, rate limiting, and transfer state."""
 
 from __future__ import annotations
 
@@ -41,10 +41,21 @@ class ClientSession:
     connected_at: float = field(default_factory=time.time)
     last_seen: float = field(default_factory=time.time)
     last_heartbeat_ack: float = field(default_factory=time.time)
+    rtt_ms: float | None = None  # latest heartbeat round-trip time
+    udp_rx_count: int = 0       # authenticated UDP datagrams received from this client
+    udp_highest_seq: int = 0    # highest UDP sequence ID seen from this client
     missed_heartbeats: int = 0
     bytes_sent: int = 0
     bytes_recv: int = 0
     malformed_strikes: int = 0
+
+    @property
+    def udp_loss_pct(self) -> float:
+        """UDP datagrams missing between sequence 1 and the highest one seen."""
+        if self.udp_highest_seq <= 0:
+            return 0.0
+        lost = max(0, self.udp_highest_seq - self.udp_rx_count)
+        return 100.0 * lost / self.udp_highest_seq
 
     @property
     def tcp_endpoint(self) -> str:

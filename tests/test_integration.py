@@ -7,10 +7,10 @@ import hashlib
 import random
 from pathlib import Path
 
-from client.net import AegisClient, ClientState, MediaReassembler
+from client.net import DuoLaneClient, ClientState, MediaReassembler
 from common.protocol import TypeFlag, pack_media_fragment
 from common.transfer import CHUNK_SIZE
-from server.net import AegisServer
+from server.net import DuoLaneServer
 
 
 def test_loopback_chat_and_file_transfer_sha256(tmp_path: Path) -> None:
@@ -19,11 +19,11 @@ def test_loopback_chat_and_file_transfer_sha256(tmp_path: Path) -> None:
         alice_rx = tmp_path / "alice_received"
         bob_rx = tmp_path / "bob_received"
 
-        server = AegisServer(host="127.0.0.1", tcp_port=0, udp_port=0, received_dir=server_rx)
+        server = DuoLaneServer(host="127.0.0.1", tcp_port=0, udp_port=0, received_dir=server_rx)
         await server.start()
 
-        alice = AegisClient(received_dir=alice_rx)
-        bob = AegisClient(received_dir=bob_rx)
+        alice = DuoLaneClient(received_dir=alice_rx)
+        bob = DuoLaneClient(received_dir=bob_rx)
 
         bob_chats: list[tuple[str, str, str]] = []
         bob_chat_event = asyncio.Event()
@@ -83,15 +83,13 @@ def test_loopback_chat_and_file_transfer_sha256(tmp_path: Path) -> None:
 def test_mid_transfer_tcp_kill_resumes_from_offset(tmp_path: Path) -> None:
     async def _run() -> None:
         server_rx = tmp_path / "server_rx"
-        server = AegisServer(host="127.0.0.1", tcp_port=0, udp_port=0, received_dir=server_rx)
+        server = DuoLaneServer(host="127.0.0.1", tcp_port=0, udp_port=0, received_dir=server_rx)
         await server.start()
 
-        # chunk_delay paces outgoing chunks (~24 * 0.05s = ~1.2s total) so that on a
-        # fast loopback socket there is a deterministic window to observe a
-        # partially-completed transfer before killing the connection, instead of
-        # racing a transfer that can otherwise finish before the first poll below
-        # ever runs. Production code defaults chunk_delay to 0.0 (no pacing).
-        alice = AegisClient(received_dir=tmp_path / "alice_rx", chunk_delay=0.05)
+        alice = DuoLaneClient(received_dir=tmp_path / "alice_rx")
+        # ~20 ms per chunk keeps the transfer alive long enough to kill it, even on
+        # Windows where asyncio timers tick at ~15 ms. 24 chunks => about 0.5 s total.
+        alice.chunk_delay = 0.02
         # Build a 1.5 MB file (24 chunks of 64 KB)
         big_file = tmp_path / "large_resume_test.bin"
         big_data = bytes((i * 7 + 3) % 256 for i in range(CHUNK_SIZE * 24))
@@ -108,9 +106,9 @@ def test_mid_transfer_tcp_kill_resumes_from_offset(tmp_path: Path) -> None:
             # Wait until server has verified at least ~50% (12/24 chunks) in its bitmap.
             for _ in range(200):
                 rec = server.registry.transfers.get(fid)
-                if rec is not None and rec.chunks_done >= 10:
+                if rec is not None and rec.chunks_done >= 6:
                     break
-                await asyncio.sleep(0.01)
+                await asyncio.sleep(0.005)
 
             rec = server.registry.transfers[fid]
             assert 1 <= rec.chunks_done < 24
@@ -153,11 +151,11 @@ def test_mid_transfer_tcp_kill_resumes_from_offset(tmp_path: Path) -> None:
 def test_udp_media_resilience_under_simulated_packet_loss(tmp_path: Path) -> None:
     """Simulate ~15% UDP datagram loss and verify video keeps playing by dropping stale frames."""
     async def _run() -> None:
-        server = AegisServer(host="127.0.0.1", tcp_port=0, udp_port=0, received_dir=tmp_path / "srv")
+        server = DuoLaneServer(host="127.0.0.1", tcp_port=0, udp_port=0, received_dir=tmp_path / "srv")
         await server.start()
 
-        alice = AegisClient(received_dir=tmp_path / "a", frame_timeout=0.05)
-        bob = AegisClient(received_dir=tmp_path / "b", frame_timeout=0.05)
+        alice = DuoLaneClient(received_dir=tmp_path / "a", frame_timeout=0.05)
+        bob = DuoLaneClient(received_dir=tmp_path / "b", frame_timeout=0.05)
 
         received_frames: list[tuple[str, bytes, int]] = []
         bob.on_video_frame = lambda sid, jpg, fid: received_frames.append((sid, jpg, fid))
@@ -225,7 +223,7 @@ def test_media_reassembler_drops_stale_frame_on_timeout() -> None:
 
 def test_heartbeat_eviction_and_manual_kick(tmp_path: Path) -> None:
     async def _run() -> None:
-        server = AegisServer(
+        server = DuoLaneServer(
             host="127.0.0.1",
             tcp_port=0,
             udp_port=0,
@@ -234,7 +232,7 @@ def test_heartbeat_eviction_and_manual_kick(tmp_path: Path) -> None:
             max_missed_heartbeats=3,
         )
         await server.start()
-        alice = AegisClient(received_dir=tmp_path / "a")
+        alice = DuoLaneClient(received_dir=tmp_path / "a")
         try:
             aid = await alice.connect(
                 "127.0.0.1", server.bound_tcp_port, server.bound_udp_port, nickname="alice"
@@ -248,3 +246,37 @@ def test_heartbeat_eviction_and_manual_kick(tmp_path: Path) -> None:
             await server.stop()
 
     asyncio.run(_run())
+
+
+def test_heartbeat_rtt_and_udp_loss_telemetry(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        server = DuoLaneServer(
+            host="127.0.0.1", tcp_port=0, udp_port=0, received_dir=tmp_path / "srv",
+            heartbeat_interval=0.2, max_missed_heartbeats=10,
+        )
+        await server.start()
+        alice = DuoLaneClient(received_dir=tmp_path / "a")
+        bob = DuoLaneClient(received_dir=tmp_path / "b")
+        try:
+            await alice.connect("127.0.0.1", server.bound_tcp_port, server.bound_udp_port, "alice")
+            await bob.connect("127.0.0.1", server.bound_tcp_port, server.bound_udp_port, "bob")
+            # Server pings every 0.2 s; the echo gives it an RTT, which it reports back.
+            await asyncio.sleep(0.9)
+            session = next(s for s in server.registry.clients.values() if s.display_name == "alice")
+            assert session.rtt_ms is not None and 0 <= session.rtt_ms < 1000
+            assert alice.rtt_ms is not None and 0 <= alice.rtt_ms < 1000
+
+            # Loss is measured from sequence gaps: 5 sent, only datagrams 1..5 counted.
+            for _ in range(5):
+                alice.send_video_frame(b"x" * 200)
+            await asyncio.sleep(0.3)
+            assert bob.udp_loss_pct == 0.0
+            # Simulate a lost datagram: pretend one in-between sequence never arrived.
+            bob.udp_highest_seq += 1
+            assert bob.udp_loss_pct > 0.0
+        finally:
+            await alice.disconnect()
+            await bob.disconnect()
+            await server.stop()
+
+    asyncio.run(scenario())

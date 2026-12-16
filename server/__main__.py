@@ -1,4 +1,4 @@
-"""Entry point for running the AegisNet Server (PyQt6 dashboard or --headless CLI)."""
+"""Entry point for running the DuoLane Server (PyQt6 dashboard or --headless CLI)."""
 
 from __future__ import annotations
 
@@ -7,13 +7,13 @@ import asyncio
 import logging
 
 from common.protocol import DEFAULT_TCP_PORT, DEFAULT_UDP_PORT
-from server.net import AegisServer
+from server.net import DuoLaneServer
 
 
 async def _run_headless(host: str, tcp_port: int, udp_port: int) -> None:
-    server = AegisServer(host=host, tcp_port=tcp_port, udp_port=udp_port)
+    server = DuoLaneServer(host=host, tcp_port=tcp_port, udp_port=udp_port)
     await server.start()
-    print(f"AegisNet server running (headless) on TCP:{server.bound_tcp_port} UDP:{server.bound_udp_port}")
+    print(f"DuoLane server running (headless) on TCP:{server.bound_tcp_port} UDP:{server.bound_udp_port}")
     try:
         while True:
             await asyncio.sleep(3600)
@@ -24,8 +24,8 @@ async def _run_headless(host: str, tcp_port: int, udp_port: int) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="AegisNet Hybrid TCP/UDP Server")
-    parser.add_argument("--host", default="127.0.0.1", help="Bind IP address")
+    parser = argparse.ArgumentParser(description="DuoLane Hybrid TCP/UDP Server")
+    parser.add_argument("--host", default="0.0.0.0", help="Bind IP address (0.0.0.0 = reachable from other machines on the LAN)")
     parser.add_argument("--tcp-port", type=int, default=DEFAULT_TCP_PORT)
     parser.add_argument("--udp-port", type=int, default=DEFAULT_UDP_PORT)
     parser.add_argument("--headless", action="store_true", help="Run without PyQt6 UI")

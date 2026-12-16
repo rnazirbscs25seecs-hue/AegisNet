@@ -1,11 +1,11 @@
-"""AegisNet wire protocol framing, header codec, and sub-message formats.
+"""DuoLane wire protocol framing, header codec, and sub-message formats.
 
 All frames sent over both TCP (control/chat/files/heartbeat) and UDP (media)
 use a fixed 16-byte big-endian header packed with ``struct`` format
 ``>HBBIII``:
 
     Offset  Field           Type    Description
-    0x00    Magic Bytes     uint16  0x414E ("AN")
+    0x00    Magic Bytes     uint16  0x444C ("DL")
     0x02    Version         uint8   0x01
     0x03    Type Flag       uint8   0x01..0x06 (see TypeFlag)
     0x04    Sequence ID     uint32  Monotonically increasing frame counter
@@ -32,7 +32,7 @@ from dataclasses import dataclass
 from enum import IntEnum
 from typing import Any
 
-MAGIC_BYTES: int = 0x414E  # ASCII "AN"
+MAGIC_BYTES: int = 0x444C  # ASCII "DL"
 PROTOCOL_VERSION: int = 0x01
 HEADER_FORMAT: str = ">HBBIII"
 HEADER_SIZE: int = struct.calcsize(HEADER_FORMAT)  # 16 bytes
@@ -93,7 +93,7 @@ class ProtocolError(Exception):
 
 
 class InvalidMagicError(ProtocolError):
-    """Raised when the leading 2 bytes do not equal 0x414E ('AN')."""
+    """Raised when the leading 2 bytes do not equal 0x444C ('DL')."""
 
 
 class UnsupportedVersionError(ProtocolError):
@@ -114,7 +114,7 @@ class MalformedFrameError(ProtocolError):
 
 @dataclass(frozen=True, slots=True)
 class FrameHeader:
-    """Decoded 16-byte AegisNet frame header."""
+    """Decoded 16-byte DuoLane frame header."""
 
     magic: int
     version: int
@@ -206,7 +206,7 @@ def pack_frame(
     payload: bytes,
     version: int = PROTOCOL_VERSION,
 ) -> bytes:
-    """Serialize a complete AegisNet frame (16-byte header + payload)."""
+    """Serialize a complete DuoLane frame (16-byte header + payload)."""
     return pack_header(msg_type, seq_id, payload, version=version) + payload
 
 
@@ -214,11 +214,11 @@ def unpack_header(
     raw_header: bytes,
     max_payload_length: int = MAX_PAYLOAD_LENGTH,
 ) -> FrameHeader:
-    """Validate and decode a 16-byte AegisNet header.
+    """Validate and decode a 16-byte DuoLane header.
 
     Parse order strictly follows the specification:
     1. Exact 16-byte header length check
-    2. Magic Bytes == 0x414E ("AN")
+    2. Magic Bytes == 0x444C ("DL")
     3. Version == PROTOCOL_VERSION (0x01)
     4. Known TypeFlag enum
     5. Payload Length <= max_payload_length (enforced BEFORE buffer allocation)
@@ -292,7 +292,7 @@ def decode_udp_datagram(
     datagram: bytes,
     max_payload_length: int = MAX_PAYLOAD_LENGTH,
 ) -> tuple[FrameHeader, bytes]:
-    """Validate and decode a single UDP datagram carrying an AegisNet frame.
+    """Validate and decode a single UDP datagram carrying an DuoLane frame.
 
     Enforces Magic -> Version -> TypeFlag -> Payload Length cap + datagram size
     equality -> CRC32.

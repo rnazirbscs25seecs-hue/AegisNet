@@ -29,7 +29,7 @@ def test_filename_sanitization_blocks_path_traversal(tmp_path: Path) -> None:
 
 def test_chunking_bitmap_resume_and_root_hash(tmp_path: Path) -> None:
     src = tmp_path / "source.bin"
-    payload = (b"AegisNetChunkData" * 12000)[: CHUNK_SIZE * 3 + 1234]  # 4 chunks
+    payload = (b"DuoLaneChunkData" * 13000)[: CHUNK_SIZE * 3 + 1234]  # 4 chunks
     src.write_bytes(payload)
 
     sender = FileSender(src, sender_id="alice", target_id="server")

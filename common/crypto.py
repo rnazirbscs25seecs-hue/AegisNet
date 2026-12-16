@@ -1,4 +1,4 @@
-"""AegisNet cryptographic handshake, key derivation, AES-GCM engine, and replay guard.
+"""DuoLane cryptographic handshake, key derivation, AES-GCM engine, and replay guard.
 
 Security design summary:
 - Handshake (Type 0x01): Ephemeral X25519 ECDHE key exchange via
@@ -53,7 +53,7 @@ SESSION_KEY_SIZE: int = 32  # 256-bit AES-GCM key
 SESSION_SALT_SIZE: int = 7  # 56-bit per-session salt + 1B domain + 4B seq_id = 96-bit IV
 NONCE_SIZE: int = 12
 HANDSHAKE_NONCE_SIZE: int = 16
-HKDF_INFO: bytes = b"aegisnet-v1-session-key-and-salt"
+HKDF_INFO: bytes = b"duolane-v1-session-key-and-salt"
 DEFAULT_REPLAY_WINDOW: int = 128
 
 
@@ -135,19 +135,19 @@ class ReplayWindow:
 def _maybe_write_debug_keylog(
     session_id: str, session_key: bytes, session_salt: bytes
 ) -> None:
-    """Dev-only keylog hook strictly gated behind AEGISNET_DEBUG_KEYLOG.
+    """Dev-only keylog hook strictly gated behind DUOLANE_DEBUG_KEYLOG.
 
-    Never active unless the developer explicitly sets AEGISNET_DEBUG_KEYLOG to a
+    Never active unless the developer explicitly sets DUOLANE_DEBUG_KEYLOG to a
     local file path for Wireshark classroom debugging.
     """
-    keylog_path = os.environ.get("AEGISNET_DEBUG_KEYLOG", "").strip()
+    keylog_path = os.environ.get("DUOLANE_DEBUG_KEYLOG", "").strip()
     if not keylog_path:
         return
     logger.warning(
-        "AEGISNET_DEBUG_KEYLOG is active (dev-only mode); writing session key for %s",
+        "DUOLANE_DEBUG_KEYLOG is active (dev-only mode); writing session key for %s",
         session_id,
     )
-    line = f"AEGISNET_SESSION {session_id} {session_key.hex()} {session_salt.hex()}\n"
+    line = f"DUOLANE_SESSION {session_id} {session_key.hex()} {session_salt.hex()}\n"
     with open(keylog_path, "a", encoding="utf-8") as fh:
         fh.write(line)
 
@@ -270,7 +270,7 @@ class SessionCrypto:
         plaintext: bytes,
         is_udp: bool = False,
     ) -> tuple[int, bytes]:
-        """Encrypt ``plaintext`` and serialize a complete 16B-header AegisNet frame."""
+        """Encrypt ``plaintext`` and serialize a complete 16B-header DuoLane frame."""
         if msg_type == TypeFlag.HANDSHAKE:
             raise ValueError("Handshake frames are sent before session key establishment")
         channel = self.tx_channel(is_udp=is_udp)
@@ -287,7 +287,7 @@ class SessionCrypto:
         payload: bytes,
         is_udp: bool = False,
     ) -> bytes:
-        """Authenticate and decrypt a parsed AegisNet frame."""
+        """Authenticate and decrypt a parsed DuoLane frame."""
         channel = self.rx_channel(is_udp=is_udp)
         return self.decrypt_payload(
             channel=channel,

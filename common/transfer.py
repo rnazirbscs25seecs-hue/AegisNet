@@ -5,7 +5,7 @@ Design rationale (TCP vs Application-Level Resumability):
     connection*, so reimplementing Go-Back-N or Selective-ACK per packet over
     TCP would duplicate the kernel's transport layer without benefit.
 
-    Instead, AegisNet implements resumability at the *session* level:
+    Instead, DuoLane implements resumability at the *session* level:
     - Files are split into fixed 64 KB chunks; each chunk carries a SHA-256
       digest, and the sender computes a whole-file root hash (SHA-256 over the
       concatenated ordered chunk digests) plus full-file SHA-256.

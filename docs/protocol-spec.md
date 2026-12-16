@@ -1,4 +1,4 @@
-# AegisNet Wire Protocol Specification (v1)
+# DuoLane Wire Protocol Specification (v1)
 
 ## 1. Transport Channels
 
@@ -17,7 +17,7 @@ Every TCP segment payload and every UDP datagram begins with a fixed **16-byte b
 
 | Offset | Field | Type | Size | Value / Description |
 | :--- | :--- | :--- | :--- | :--- |
-| `0x00–0x01` | Magic Bytes | `uint16` | 2 B | `0x414E` (ASCII `"AN"`). Any other value is rejected immediately. |
+| `0x00–0x01` | Magic Bytes | `uint16` | 2 B | `0x444C` (ASCII `"DL"`). Any other value is rejected immediately. |
 | `0x02` | Version | `uint8` | 1 B | `0x01` (`PROTOCOL_VERSION`). |
 | `0x03` | Type Flag | `uint8` | 1 B | `0x01` Handshake · `0x02` Msg · `0x03` FileChunk · `0x04` MediaFrame · `0x05` Heartbeat/Ping · `0x06` ACK/NACK |
 | `0x04–0x07` | Sequence ID | `uint32` | 4 B | Monotonically increasing per-channel/per-direction frame counter (`>= 1` post-handshake). |
@@ -31,7 +31,7 @@ Every TCP segment payload and every UDP datagram begins with a fixed **16-byte b
 
 ### Strict Receive Parse Order
 1. Read 16-byte header (`readexactly(16)` on TCP; length check `>= 16` on UDP).
-2. Verify **Magic Bytes** (`0x414E`).
+2. Verify **Magic Bytes** (`0x444C`).
 3. Verify **Version** (`0x01`).
 4. Validate **Type Flag** (`0x01..0x06`) and check **Payload Length** `<= 10 MiB` **before** allocating payload buffers.
 5. Read exact `N` payload bytes (`readexactly(N)` on TCP; verify `len(datagram) == 16 + N` on UDP).

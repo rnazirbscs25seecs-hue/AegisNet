@@ -1,6 +1,6 @@
-"""Generate a real AegisNet sample capture (`wireshark/sample_capture.pcapng`).
+"""Generate a real DuoLane sample capture (`wireshark/sample_capture.pcapng`).
 
-Builds authentic AegisNet frames using ``common.protocol`` and ``common.crypto``
+Builds authentic DuoLane frames using ``common.protocol`` and ``common.crypto``
 (Handshake ClientHello/ServerHello, encrypted Msg, FileChunk, Heartbeat, ACK,
 and UDP MediaFrame) encapsulated in Ethernet + IPv4 + TCP(8888) / UDP(8889)
 packets inside a valid PCAPNG file for Wireshark inspection.
@@ -11,14 +11,9 @@ from __future__ import annotations
 import hashlib
 import socket
 import struct
-import sys
 import time
 import uuid
 from pathlib import Path
-
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
 
 from common.crypto import HandshakeSession
 from common.protocol import (
@@ -197,13 +192,13 @@ def generate_sample_pcapng(output_path: Path) -> Path:
     frames.append(("c2s_tcp", reg))
     _, chat = client_crypto.pack_encrypted_frame(
         TypeFlag.MSG,
-        encode_json_payload({"kind": "chat", "target": "all", "text": "Hello AegisNet!"}),
+        encode_json_payload({"kind": "chat", "target": "all", "text": "Hello DuoLane!"}),
     )
     frames.append(("c2s_tcp", chat))
 
     # 3. Encrypted FileChunk START + DATA
     fid = str(uuid.uuid4())
-    chunk = b"AegisNet academic demo file chunk payload." * 10
+    chunk = b"DuoLane academic demo file chunk payload." * 10
     chunk_sha = hashlib.sha256(chunk).digest()
     root_sha = hashlib.sha256(chunk_sha).hexdigest()
     _, fstart = client_crypto.pack_encrypted_frame(
@@ -303,5 +298,5 @@ def generate_sample_pcapng(output_path: Path) -> Path:
 
 
 if __name__ == "__main__":
-    dest = generate_sample_pcapng(PROJECT_ROOT / "wireshark" / "sample_capture.pcapng")
+    dest = generate_sample_pcapng(Path("wireshark/sample_capture.pcapng"))
     print(f"Generated {dest} ({dest.stat().st_size} bytes)")

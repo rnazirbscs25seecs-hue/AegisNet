@@ -1,4 +1,4 @@
-"""AegisNet asyncio hybrid TCP (port 8888) and UDP (port 8889) server engine."""
+"""DuoLane asyncio hybrid TCP (port 8888) and UDP (port 8889) server engine."""
 
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ MAX_MALFORMED_STRIKES: int = 15
 class _ServerUDPProtocol(asyncio.DatagramProtocol):
     """Asyncio DatagramProtocol listening on UDP 8889 for encrypted MediaFrames."""
 
-    def __init__(self, server: AegisServer) -> None:
+    def __init__(self, server: DuoLaneServer) -> None:
         self.server = server
         self.transport: asyncio.DatagramTransport | None = None
 
@@ -66,8 +66,8 @@ class _ServerUDPProtocol(asyncio.DatagramProtocol):
         logger.debug("UDP socket error: %s", exc)
 
 
-class AegisServer:
-    """Asyncio hybrid TCP/UDP AegisNet server."""
+class DuoLaneServer:
+    """Asyncio hybrid TCP/UDP DuoLane server."""
 
     def __init__(
         self,
@@ -124,7 +124,7 @@ class AegisServer:
         self._heartbeat_task = asyncio.create_task(self._heartbeat_loop())
         self._throughput_task = asyncio.create_task(self._throughput_loop())
         logger.info(
-            "AegisServer started on TCP %s:%d and UDP %s:%d",
+            "DuoLaneServer started on TCP %s:%d and UDP %s:%d",
             self.host,
             self.bound_tcp_port,
             self.host,
@@ -166,7 +166,7 @@ class AegisServer:
         if self._udp_transport is not None:
             self._udp_transport.close()
             self._udp_transport = None
-        logger.info("AegisServer stopped")
+        logger.info("DuoLaneServer stopped")
 
     async def kick_client(self, client_id: str, reason: str = "Kicked by operator") -> bool:
         """Forcibly disconnect a client and remove it from the connection table."""
@@ -342,6 +342,17 @@ class AegisServer:
             await self._send_encrypted_tcp(session, TypeFlag.ACK_NACK, ack)
         elif header.msg_type == TypeFlag.ACK_NACK:
             session.last_heartbeat_ack = time.time()
+            try:
+                ack_msg = decode_json_payload(plaintext)
+            except ProtocolError:
+                ack_msg = {}
+            echo = ack_msg.get("echo")
+            if ack_msg.get("kind") == "heartbeat_ack" and isinstance(echo, (int, float)):
+                rtt = (time.time() - float(echo)) * 1000.0
+                if 0.0 <= rtt < 60_000.0:
+                    session.rtt_ms = rtt
+                    report = encode_json_payload({"kind": "rtt_report", "rtt_ms": rtt})
+                    await self._send_encrypted_tcp(session, TypeFlag.ACK_NACK, report)
             self.registry.emit_log(
                 session.client_id, TypeFlag.ACK_NACK, header.seq_id, "Heartbeat/control ACK"
             )
@@ -663,6 +674,8 @@ class AegisServer:
             # Silent drop on tag/replay/format error.
             return
 
+        session.udp_rx_count += 1
+        session.udp_highest_seq = max(session.udp_highest_seq, header.seq_id)
         session.touch()
         if frag_idx == 0:
             self.registry.emit_log(

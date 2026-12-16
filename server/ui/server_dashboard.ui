@@ -11,14 +11,35 @@
    </rect>
   </property>
   <property name="windowTitle">
-   <string>AegisNet Server Operations Dashboard</string>
+   <string>DuoLane Server Operations Dashboard</string>
   </property>
   <widget class="QWidget" name="centralWidget">
    <layout class="QVBoxLayout" name="mainLayout">
     <item>
+     <widget class="QFrame" name="headerCard">
+      <layout class="QHBoxLayout" name="headerLayout">
+       <item>
+        <layout class="QVBoxLayout" name="headerTextLayout">
+         <property name="spacing"><number>0</number></property>
+         <item><widget class="QLabel" name="headerTitle"><property name="text"><string>DUOLANE</string></property></widget></item>
+         <item><widget class="QLabel" name="headerSubtitle"><property name="text"><string>Server Operations Dashboard</string></property></widget></item>
+        </layout>
+       </item>
+       <item>
+        <spacer name="headerSpacer">
+         <property name="orientation"><enum>Qt::Horizontal</enum></property>
+         <property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property>
+        </spacer>
+       </item>
+       <item><widget class="QLabel" name="laneTcpBadge"><property name="text"><string>TCP 8888 · control &amp; files</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+       <item><widget class="QLabel" name="laneUdpBadge"><property name="text"><string>UDP 8889 · live media</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+      </layout>
+     </widget>
+    </item>
+    <item>
      <widget class="QGroupBox" name="controlGroup">
       <property name="title">
-       <string>Server Listeners (TCP Control/Files + UDP Real-Time Media)</string>
+       <string>Server Listeners</string>
       </property>
       <layout class="QHBoxLayout" name="controlLayout">
        <item>
@@ -28,7 +49,7 @@
        </item>
        <item>
         <widget class="QLineEdit" name="hostEdit">
-         <property name="text"><string>127.0.0.1</string></property>
+         <property name="text"><string>0.0.0.0</string></property>
          <property name="maximumWidth"><number>140</number></property>
         </widget>
        </item>
@@ -89,7 +110,7 @@
       <widget class="QSplitter" name="topSplitter">
        <property name="orientation"><enum>Qt::Horizontal</enum></property>
        <widget class="QGroupBox" name="clientsGroup">
-        <property name="title"><string>Connected Clients &amp; Session Registry</string></property>
+        <property name="title"><string>Connected Clients &amp;&amp; Session Registry</string></property>
         <layout class="QVBoxLayout" name="clientsLayout">
          <item>
           <widget class="QTableWidget" name="clientsTable">
@@ -126,7 +147,7 @@
       <widget class="QSplitter" name="bottomSplitter">
        <property name="orientation"><enum>Qt::Horizontal</enum></property>
        <widget class="QGroupBox" name="transfersGroup">
-        <property name="title"><string>Active &amp; Resumed File Transfers</string></property>
+        <property name="title"><string>Active &amp;&amp; Resumed File Transfers</string></property>
         <layout class="QVBoxLayout" name="transfersLayout">
          <item>
           <widget class="QTableWidget" name="transfersTable">

@@ -1,4 +1,4 @@
-"""Shared protocol, cryptography, and resumable transfer primitives for AegisNet."""
+"""Shared protocol, cryptography, and resumable transfer primitives for DuoLane."""
 
 from common.crypto import (
     NONCE_SIZE,

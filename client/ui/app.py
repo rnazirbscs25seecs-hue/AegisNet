@@ -1,4 +1,4 @@
-"""PyQt6 AegisNet Client UI bridging asyncio networking and OpenCV video."""
+"""PyQt6 DuoLane Client UI bridging asyncio networking and OpenCV video."""
 
 from __future__ import annotations
 
@@ -13,7 +13,8 @@ from typing import Any
 from PyQt6 import QtCore, QtGui, QtWidgets, uic
 
 from client.capture import VideoCaptureWorker
-from client.net import AegisClient, ClientState, PacketRecord
+from client.net import DuoLaneClient, ClientState, PacketRecord
+from common import theme
 from common.protocol import DEFAULT_TCP_PORT, DEFAULT_UDP_PORT
 
 UI_DIR = Path(__file__).resolve().parent
@@ -33,24 +34,24 @@ class _ClientBridge(QtCore.QObject):
 
 
 class _AsyncClientThread:
-    """Runs AegisClient in a dedicated asyncio event-loop thread."""
+    """Runs DuoLaneClient in a dedicated asyncio event-loop thread."""
 
     def __init__(self, bridge: _ClientBridge) -> None:
         self.bridge = bridge
         self.loop: asyncio.AbstractEventLoop | None = None
-        self.client: AegisClient | None = None
+        self.client: DuoLaneClient | None = None
         self._thread: threading.Thread | None = None
         self._ready = threading.Event()
 
     def start(self) -> None:
-        self._thread = threading.Thread(target=self._run, daemon=True, name="AegisClientLoop")
+        self._thread = threading.Thread(target=self._run, daemon=True, name="DuoLaneClientLoop")
         self._thread.start()
         self._ready.wait(timeout=3.0)
 
     def _run(self) -> None:
         self.loop = asyncio.new_event_loop()
         asyncio.set_event_loop(self.loop)
-        self.client = AegisClient()
+        self.client = DuoLaneClient()
         self.client.on_state_changed = lambda st: self.bridge.state_changed.emit(st.value)
         self.client.on_chat_received = lambda f, t, txt, ts: self.bridge.chat_received.emit(
             f, t, txt, ts
@@ -80,16 +81,18 @@ class _AsyncClientThread:
             self._thread.join(timeout=3.0)
 
 
-class ClientWindow(QtWidgets.QMainWindow):
-    """PyQt6 AegisNet Client Node GUI."""
+class ClientWindow(theme.GinghamBackdrop, QtWidgets.QMainWindow):
+    """PyQt6 DuoLane Client Node GUI."""
 
     def __init__(self) -> None:
         super().__init__()
         uic.loadUi(str(UI_DIR / "client_window.ui"), self)
         qss_path = UI_DIR / "styles.qss"
         if qss_path.exists():
-            self.setStyleSheet(qss_path.read_text(encoding="utf-8"))
+            self.setStyleSheet(theme.load_qss(qss_path))
 
+        theme.make_scrollable(self)
+        theme.fit_to_screen(self)
         self.setAcceptDrops(True)
         self.bridge = _ClientBridge(self)
         self.runner = _AsyncClientThread(self.bridge)
@@ -100,6 +103,11 @@ class ClientWindow(QtWidgets.QMainWindow):
         self._remote_fps_start = time.monotonic()
         self._remote_fps_count = 0
         self._remote_fps = 0.0
+        self._tele_last_bytes = 0
+        self._tele_last_t = time.monotonic()
+        self._tele_timer = QtCore.QTimer(self)
+        self._tele_timer.timeout.connect(self._refresh_telemetry)
+        self._tele_timer.start(1000)
 
         # Configure tables & collapsible packet inspector
         self.inspectorGroup.setVisible(False)
@@ -108,6 +116,8 @@ class ClientWindow(QtWidgets.QMainWindow):
             ["File ID", "Dir", "Filename", "Progress", "Chunks", "Status"]
         )
         self.transfersTable.horizontalHeader().setStretchLastSection(True)
+        self.transfersTable.verticalHeader().setVisible(False)
+        self.inspectorTable.verticalHeader().setVisible(False)
 
         self.inspectorTable.setColumnCount(7)
         self.inspectorTable.setHorizontalHeaderLabels(
@@ -199,6 +209,7 @@ class ClientWindow(QtWidgets.QMainWindow):
 
     async def _async_start_file(self, file_path: Path, target: str) -> None:
         assert self.runner.client is not None
+        self.runner.client.chunk_delay = 0.03 if self.slowSendCheck.isChecked() else 0.0
         self.runner.client.start_file_transfer(file_path, target_id=target)
 
     def _selected_file_id(self) -> str | None:
@@ -230,7 +241,7 @@ class ClientWindow(QtWidgets.QMainWindow):
     def _on_start_video(self) -> None:
         if self.video_worker is not None:
             return
-        nick = self.nickEdit.text().strip() or "AegisNet"
+        nick = self.nickEdit.text().strip() or "DuoLane"
         self.video_worker = VideoCaptureWorker(label=nick, target_fps=18.0)
         self.video_worker.start(
             on_frame=lambda jpg, fps: self._dispatch_local_frame(jpg, fps),
@@ -264,27 +275,27 @@ class ClientWindow(QtWidgets.QMainWindow):
 
     def _update_stepper(self, state_val: str) -> None:
         order = [
-            (ClientState.DISCONNECTED.value, self.stepDisconnected, "#ef4444"),
-            (ClientState.HANDSHAKING.value, self.stepHandshaking, "#f59e0b"),
-            (ClientState.SECURE.value, self.stepSecure, "#3b82f6"),
-            (ClientState.REGISTERED.value, self.stepRegistered, "#10b981"),
+            (ClientState.DISCONNECTED.value, self.stepDisconnected, theme.BAD),
+            (ClientState.HANDSHAKING.value, self.stepHandshaking, theme.WARN),
+            (ClientState.SECURE.value, self.stepSecure, theme.SLATE_DEEP),
+            (ClientState.REGISTERED.value, self.stepRegistered, theme.GOOD),
         ]
         active_idx = next((i for i, (s, _, _) in enumerate(order) if s == state_val), 0)
         for i, (_, lbl, color) in enumerate(order):
             if i == active_idx:
                 lbl.setStyleSheet(
-                    f"background-color: {color}; color: #ffffff; font-weight: 700; "
-                    "border-radius: 4px; padding: 4px 8px;"
+                    f"background-color: {color}; color: {theme.PAPER}; font-weight: 700; "
+                    "border-radius: 12px; padding: 6px 12px;"
                 )
             elif i < active_idx and active_idx > 0:
                 lbl.setStyleSheet(
-                    "background-color: #1e293b; color: #34d399; border: 1px solid #34d399; "
-                    "border-radius: 4px; padding: 4px 8px;"
+                    f"background-color: {theme.PAPER}; color: {theme.GOOD}; border: 1.5px solid {theme.GOOD}; "
+                    "border-radius: 12px; padding: 6px 12px;"
                 )
             else:
                 lbl.setStyleSheet(
-                    "background-color: #1e293b; color: #64748b; border: 1px solid #334155; "
-                    "border-radius: 4px; padding: 4px 8px;"
+                    f"background-color: {theme.SAND}; color: {theme.MUTED}; border: 1px solid {theme.TAN}; "
+                    "border-radius: 12px; padding: 6px 12px;"
                 )
 
     @QtCore.pyqtSlot(str, str, str, float)
@@ -292,9 +303,9 @@ class ClientWindow(QtWidgets.QMainWindow):
         t_str = time.strftime("%H:%M:%S", time.localtime(ts))
         scope = "ALL" if target == "all" else f"DM→{target}"
         self.chatHistory.append(
-            f'<span style="color:#64748b">[{t_str}]</span> '
-            f'<span style="color:#38bdf8"><b>{html.escape(sender)}</b></span> '
-            f'<span style="color:#94a3b8">({html.escape(scope)}):</span> '
+            f'<span style="color:{theme.MUTED}">[{t_str}]</span> '
+            f'<span style="color:{theme.SLATE}"><b>{html.escape(sender)}</b></span> '
+            f'<span style="color:{theme.TAN_DEEP}">({html.escape(scope)}):</span> '
             f'{html.escape(text)}'
         )
 
@@ -360,6 +371,26 @@ class ClientWindow(QtWidgets.QMainWindow):
             self.localVideoLabel.setPixmap(scaled)
         self.localFpsLabel.setText(f"Local Feed: Streaming ({fps:.1f} FPS)")
 
+    def _refresh_telemetry(self) -> None:
+        """Once a second: RTT (heartbeat), throughput (wire bytes) and UDP loss."""
+        client = self.runner.client
+        now = time.monotonic()
+        if client is None or client.state == ClientState.DISCONNECTED:
+            self.rttValue.setText("- ms")
+            self.speedValue.setText("0.0 KB/s")
+            self.lossValue.setText("0.0 %")
+            self._tele_last_bytes = 0
+            self._tele_last_t = now
+            return
+        total = client.wire_bytes_total
+        dt = max(now - self._tele_last_t, 1e-3)
+        rate = max(0, total - self._tele_last_bytes) / 1024.0 / dt
+        self._tele_last_bytes, self._tele_last_t = total, now
+        self.speedValue.setText(f"{rate:,.1f} KB/s")
+        self.rttValue.setText("- ms" if client.rtt_ms is None else f"{client.rtt_ms:.1f} ms")
+        self.lossValue.setText(f"{client.udp_loss_pct:.1f} %")
+        self.framesValue.setText(str(client.reassembler.frames_dropped))
+
     @QtCore.pyqtSlot(str, bytes, int)
     def _on_remote_video(self, sender_id: str, jpg: bytes, frame_id: int) -> None:
         self._remote_fps_count += 1
@@ -405,7 +436,7 @@ class ClientWindow(QtWidgets.QMainWindow):
 
     @QtCore.pyqtSlot(str)
     def _on_log_message(self, msg: str) -> None:
-        self.chatHistory.append(f'<span style="color:#94a3b8"><i>* {html.escape(msg)}</i></span>')
+        self.chatHistory.append(f'<span style="color:{theme.MUTED}"><i>* {html.escape(msg)}</i></span>')
 
     def closeEvent(self, event: QtGui.QCloseEvent) -> None:
         self._on_stop_video()

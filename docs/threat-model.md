@@ -1,4 +1,4 @@
-# AegisNet Security Architecture & Threat Model
+# DuoLane Security Architecture & Threat Model
 
 ## 1. Cryptographic Primitives (`cryptography` library only)
 
@@ -35,11 +35,11 @@ nonce (12B) = session_salt (7B) || channel_domain (1B) || seq_id (4B big-endian 
 4. **CRC32 vs. GCM Distinction**: CRC32 is treated strictly as an accidental bit-error check, never as security. Only AES-GCM tag verification proves authenticity and integrity.
 5. **Path-Traversal Prevention**: File-transfer metadata filenames are sanitized via `sanitize_filename()` + `safe_output_path()`, stripping path separators/`..` and asserting `resolved.is_relative_to(received_files)`.
 6. **Connection Rate Limiting & Heartbeat Eviction**: `ConnectionRateLimiter` limits per-IP TCP attempts and max concurrent sessions; clients missing 3 consecutive 5-second heartbeats are evicted.
-7. **Zero Key/Plaintext Logging**: Session keys and plaintexts are never logged. A dev-only keylog hook exists solely when `AEGISNET_DEBUG_KEYLOG` is explicitly set by a developer for local Wireshark debugging.
+7. **Zero Key/Plaintext Logging**: Session keys and plaintexts are never logged. A dev-only keylog hook exists solely when `DUOLANE_DEBUG_KEYLOG` is explicitly set by a developer for local Wireshark debugging.
 
 ## 4. Documented Scope Boundary: No PKI / Mutual Authentication
 
-**Known Limitation**: AegisNet does **not** include X.509 certificates, a Certificate Authority (PKI), or pre-shared identity keys to authenticate the server or clients during the `0x01` Handshake.
+**Known Limitation**: DuoLane does **not** include X.509 certificates, a Certificate Authority (PKI), or pre-shared identity keys to authenticate the server or clients during the `0x01` Handshake.
 
 - **Security consequence**: While confidentiality, integrity, and forward secrecy hold against passive eavesdroppers and off-path attackers, an active on-path attacker (**Man-in-the-Middle / MITM**) could intercept `ClientHello` and `ServerHello` and establish independent X25519 sessions with both sides.
 - **Scope rationale**: Implementing an academic transport & framing engine over LAN/loopback intentionally treats PKI/identity management as an orthogonal layer.

@@ -1,4 +1,4 @@
-"""Entry point for running the AegisNet Client (PyQt6 GUI)."""
+"""Entry point for running the DuoLane Client (PyQt6 GUI)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from common.protocol import DEFAULT_TCP_PORT, DEFAULT_UDP_PORT
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="AegisNet Hybrid TCP/UDP Client")
+    parser = argparse.ArgumentParser(description="DuoLane Hybrid TCP/UDP Client")
     parser.add_argument("--host", default="127.0.0.1", help="Server IP/hostname")
     parser.add_argument("--tcp-port", type=int, default=DEFAULT_TCP_PORT)
     parser.add_argument("--udp-port", type=int, default=DEFAULT_UDP_PORT)
